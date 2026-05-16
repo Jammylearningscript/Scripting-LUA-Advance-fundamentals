@@ -1,0 +1,1999 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roblox Luau Architecture Systems Lab</title>
+  <style>
+    :root {
+      --bg: #070908;
+      --panel: #121814;
+      --panel-2: #1a211c;
+      --paper: #f4f7ef;
+      --muted: #adbaaf;
+      --line: rgba(244, 247, 239, 0.15);
+      --soft: rgba(244, 247, 239, 0.065);
+      --teal: #45d6c2;
+      --gold: #f4c75e;
+      --coral: #ff7b5c;
+      --blue: #79a7ff;
+      --lime: #92df6a;
+      --violet: #b99cff;
+      --shadow: 0 32px 90px rgba(0, 0, 0, 0.46);
+      --radius: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg);
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--paper);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        linear-gradient(90deg, rgba(255,255,255,0.026) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(255,255,255,0.022) 1px, transparent 1px),
+        radial-gradient(circle at 8% 8%, rgba(69,214,194,0.14), transparent 28%),
+        radial-gradient(circle at 90% 10%, rgba(244,199,94,0.13), transparent 30%),
+        radial-gradient(circle at 50% 100%, rgba(255,123,92,0.09), transparent 34%),
+        linear-gradient(135deg, #070908 0%, #111611 52%, #18130f 100%);
+      background-size: 34px 34px, 34px 34px, auto, auto, auto, auto;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    pre:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 3px;
+    }
+
+    a {
+      color: var(--teal);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    h1,
+    h2,
+    h3,
+    p {
+      margin-top: 0;
+    }
+
+    .shell {
+      min-height: 100vh;
+      padding: 18px;
+    }
+
+    .lab {
+      min-height: calc(100vh - 36px);
+      border: 1px solid var(--line);
+      background: rgba(7, 9, 8, 0.9);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) auto;
+      gap: 18px;
+      align-items: center;
+      padding: 18px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(90deg, rgba(244,247,239,0.08), rgba(244,247,239,0.025));
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--teal);
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+
+    .pulse {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--lime);
+      box-shadow: 0 0 18px rgba(146,223,106,0.78);
+    }
+
+    h1 {
+      margin-bottom: 0;
+      font-size: clamp(28px, 4.2vw, 52px);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .top-copy {
+      max-width: 860px;
+    }
+
+    .top-copy p {
+      margin: 9px 0 0;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(92px, 1fr));
+      gap: 8px;
+    }
+
+    .metric {
+      min-width: 0;
+      border: 1px solid var(--line);
+      background: rgba(244,247,239,0.055);
+      padding: 10px 12px;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .metric strong {
+      display: block;
+      margin-top: 4px;
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 296px minmax(0, 1fr) 336px;
+      min-height: calc(100vh - 130px);
+    }
+
+    .sidebar,
+    .right-rail {
+      padding: 14px;
+      background: rgba(244,247,239,0.035);
+    }
+
+    .sidebar {
+      border-right: 1px solid var(--line);
+    }
+
+    .right-rail {
+      border-left: 1px solid var(--line);
+    }
+
+    .workspace {
+      min-width: 0;
+      padding: 16px;
+    }
+
+    .section-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 950;
+      text-transform: uppercase;
+    }
+
+    .topic-nav,
+    .system-map,
+    .stack-list,
+    .source-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .topic-button,
+    .map-node,
+    .quiz-option,
+    .copy-button {
+      border: 1px solid var(--line);
+      background: rgba(244,247,239,0.055);
+      border-radius: var(--radius);
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+    }
+
+    .topic-button {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 46px minmax(0, 1fr);
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      text-align: left;
+    }
+
+    .topic-button:hover,
+    .map-node:hover,
+    .quiz-option:hover,
+    .copy-button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(69,214,194,0.6);
+      background: rgba(69,214,194,0.085);
+    }
+
+    .topic-button.active,
+    .map-node.active {
+      border-color: rgba(244,199,94,0.78);
+      background: rgba(244,199,94,0.12);
+    }
+
+    .glyph {
+      display: grid;
+      place-items: center;
+      width: 46px;
+      height: 46px;
+      border: 1px solid rgba(244,247,239,0.18);
+      background: rgba(7,9,8,0.5);
+      border-radius: var(--radius);
+      color: var(--gold);
+      font-size: 13px;
+      font-weight: 950;
+    }
+
+    .topic-copy {
+      min-width: 0;
+    }
+
+    .topic-copy strong,
+    .topic-copy span {
+      display: block;
+    }
+
+    .topic-copy strong {
+      margin-bottom: 3px;
+      font-size: 14px;
+    }
+
+    .topic-copy span {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .panel {
+      min-width: 0;
+      border: 1px solid var(--line);
+      background: rgba(18,24,20,0.78);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .panel + .panel {
+      margin-top: 12px;
+    }
+
+    .topic-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 16px;
+      align-items: start;
+      margin-bottom: 12px;
+      border-color: rgba(244,199,94,0.32);
+      background:
+        linear-gradient(135deg, rgba(244,199,94,0.12), rgba(69,214,194,0.06)),
+        rgba(18,24,20,0.88);
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      border: 1px solid rgba(244,247,239,0.14);
+      background: rgba(244,247,239,0.06);
+      border-radius: 999px;
+      padding: 5px 9px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 850;
+    }
+
+    .badge.hot {
+      color: var(--gold);
+      border-color: rgba(244,199,94,0.42);
+      background: rgba(244,199,94,0.10);
+    }
+
+    .topic-head h2 {
+      margin-bottom: 8px;
+      font-size: clamp(25px, 3.2vw, 42px);
+      line-height: 1.04;
+      letter-spacing: 0;
+    }
+
+    .topic-head p {
+      margin-bottom: 0;
+      color: var(--muted);
+      line-height: 1.62;
+    }
+
+    .acronym-box {
+      width: 112px;
+      min-height: 112px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(244,247,239,0.18);
+      background: rgba(7,9,8,0.50);
+      border-radius: var(--radius);
+      color: var(--teal);
+      font-size: 28px;
+      font-weight: 950;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .panel h3 {
+      margin-bottom: 8px;
+      font-size: 15px;
+      color: var(--paper);
+    }
+
+    .panel p {
+      margin-bottom: 0;
+      color: var(--muted);
+      line-height: 1.62;
+    }
+
+    .mini-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      margin-top: 10px;
+      padding: 5px 9px;
+      border: 1px solid rgba(121,167,255,0.36);
+      background: rgba(121,167,255,0.08);
+      border-radius: 999px;
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .triple-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .info-card,
+    .contract-card,
+    .bug-card,
+    .debug-card,
+    .relation-card,
+    .source-card {
+      min-width: 0;
+      border: 1px solid rgba(244,247,239,0.12);
+      background: rgba(244,247,239,0.045);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+
+    .contract-card {
+      background: rgba(244,199,94,0.065);
+      border-color: rgba(244,199,94,0.22);
+    }
+
+    .bug-card {
+      background: rgba(255,123,92,0.055);
+      border-color: rgba(255,123,92,0.18);
+    }
+
+    .debug-card {
+      background: rgba(146,223,106,0.055);
+      border-color: rgba(146,223,106,0.18);
+    }
+
+    .info-card strong,
+    .contract-card strong,
+    .bug-card strong,
+    .debug-card strong,
+    .relation-card strong,
+    .source-card strong {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--paper);
+      font-size: 13px;
+    }
+
+    .info-card span,
+    .contract-card span,
+    .bug-card span,
+    .debug-card span,
+    .relation-card span,
+    .source-card span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.52;
+    }
+
+    .flow-stack {
+      display: grid;
+      gap: 8px;
+      counter-reset: flow;
+    }
+
+    .flow-step {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+      border: 1px solid rgba(244,247,239,0.12);
+      background: rgba(7,9,8,0.38);
+      border-radius: var(--radius);
+      padding: 10px;
+    }
+
+    .flow-step::before {
+      counter-increment: flow;
+      content: counter(flow);
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border: 1px solid rgba(69,214,194,0.42);
+      color: var(--teal);
+      border-radius: var(--radius);
+      font-weight: 950;
+      font-size: 12px;
+    }
+
+    .flow-step strong,
+    .flow-step span {
+      display: block;
+    }
+
+    .flow-step strong {
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+
+    .flow-step span {
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 13px;
+    }
+
+    .code-panel {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .code-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(7,9,8,0.42);
+    }
+
+    .code-toolbar strong {
+      font-size: 13px;
+    }
+
+    .copy-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .copy-button {
+      min-height: 34px;
+      padding: 7px 10px;
+      color: var(--paper);
+      font-weight: 900;
+    }
+
+    .copy-state {
+      min-width: 98px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: right;
+    }
+
+    pre {
+      margin: 0;
+      max-height: 430px;
+      overflow: auto;
+      padding: 14px;
+      background: #050706;
+      color: #dcf6ea;
+      font-family: "Cascadia Code", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      tab-size: 2;
+    }
+
+    .danger h3 {
+      color: var(--coral);
+    }
+
+    .debug h3 {
+      color: var(--lime);
+    }
+
+    .rail-panel {
+      border: 1px solid var(--line);
+      background: rgba(18,24,20,0.68);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+
+    .rail-panel + .rail-panel {
+      margin-top: 12px;
+    }
+
+    .rail-panel h2 {
+      margin-bottom: 8px;
+      font-size: 15px;
+    }
+
+    .rail-panel p,
+    .rail-panel li {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .rail-panel ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .map-node {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr);
+      gap: 8px;
+      align-items: center;
+      padding: 9px;
+      text-align: left;
+    }
+
+    .map-node code {
+      display: grid;
+      place-items: center;
+      min-height: 36px;
+      border-radius: var(--radius);
+      background: rgba(7,9,8,0.48);
+      color: var(--gold);
+      font-weight: 950;
+    }
+
+    .map-node strong,
+    .map-node span {
+      display: block;
+    }
+
+    .map-node strong {
+      font-size: 13px;
+    }
+
+    .map-node span {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .matrix-row {
+      display: grid;
+      grid-template-columns: 86px minmax(0, 1fr);
+      gap: 8px;
+      align-items: start;
+      padding: 8px 0;
+      border-top: 1px solid rgba(244,247,239,0.10);
+    }
+
+    .matrix-row:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .matrix-row strong {
+      color: var(--gold);
+      font-size: 12px;
+    }
+
+    .matrix-row span {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .quiz-options {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .quiz-option {
+      width: 100%;
+      min-height: 42px;
+      padding: 10px;
+      text-align: left;
+    }
+
+    .quiz-option.correct {
+      border-color: rgba(146,223,106,0.72);
+      background: rgba(146,223,106,0.12);
+    }
+
+    .quiz-option.wrong {
+      border-color: rgba(255,123,92,0.72);
+      background: rgba(255,123,92,0.12);
+    }
+
+    .quiz-feedback {
+      min-height: 22px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .source-card a {
+      display: inline-block;
+      color: var(--teal);
+    }
+
+    @media (max-width: 1240px) {
+      .layout {
+        grid-template-columns: 260px minmax(0, 1fr);
+      }
+
+      .right-rail {
+        grid-column: 1 / -1;
+        border-left: 0;
+        border-top: 1px solid var(--line);
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .rail-panel + .rail-panel {
+        margin-top: 0;
+      }
+    }
+
+    @media (max-width: 860px) {
+      .shell {
+        padding: 10px;
+      }
+
+      .lab {
+        min-height: calc(100vh - 20px);
+      }
+
+      .topbar,
+      .layout,
+      .two-col,
+      .card-grid,
+      .triple-grid,
+      .right-rail {
+        grid-template-columns: 1fr;
+      }
+
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar,
+      .right-rail {
+        border: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .workspace {
+        padding: 12px;
+      }
+
+      .topic-head {
+        grid-template-columns: 1fr;
+      }
+
+      .acronym-box {
+        width: 100%;
+        min-height: 72px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="lab">
+      <header class="topbar">
+        <div class="top-copy">
+          <div class="eyebrow"><span class="pulse"></span><span>Roblox Luau Architecture Systems Lab</span></div>
+          <h1>Advanced Patterns, Explained Like Systems</h1>
+          <p>
+            This lab organizes each architecture topic by purpose, ownership, data flow, time flow,
+            failure points, Roblox constraints, and a beginner translation so the ideas stay learnable.
+          </p>
+        </div>
+        <div class="metrics" aria-label="Lab summary">
+          <div class="metric"><span>Topics</span><strong>8</strong></div>
+          <div class="metric"><span>Layer</span><strong id="metricMode">Structure</strong></div>
+          <div class="metric"><span>Focus</span><strong id="metricFocus">OOP</strong></div>
+        </div>
+      </header>
+
+      <main class="layout">
+        <aside class="sidebar">
+          <div class="section-label"><span>Topic Control</span><span>Pick one</span></div>
+          <nav id="topicNav" class="topic-nav" aria-label="Architecture topics"></nav>
+
+          <section class="rail-panel sidebar-guide">
+            <h2>How To Read This</h2>
+            <ul>
+              <li>Beginner translation gives the simple picture.</li>
+              <li>Architecture contract tells what the pattern owns.</li>
+              <li>Fundamentals explain data, logic, time, authority, and failure.</li>
+              <li>Bug radar and debug checklist show what breaks in real projects.</li>
+            </ul>
+          </section>
+        </aside>
+
+        <section class="workspace">
+          <section class="topic-head panel">
+            <div>
+              <div class="badge-row">
+                <span id="activeBadge" class="badge hot">Structure</span>
+                <span id="difficultyBadge" class="badge">Difficulty</span>
+                <span id="useCaseBadge" class="badge">Use case</span>
+              </div>
+              <h2 id="activeTitle">Object-Oriented Programming</h2>
+              <p id="activeTagline"></p>
+            </div>
+            <div id="activeAcronym" class="acronym-box">OOP</div>
+          </section>
+
+          <section class="two-col">
+            <article class="panel">
+              <h3>Beginner Translation</h3>
+              <p id="beginnerText"></p>
+              <span id="beginnerPill" class="mini-pill"></span>
+            </article>
+            <article class="panel">
+              <h3>Deep Idea</h3>
+              <p id="deepText"></p>
+            </article>
+          </section>
+
+          <section class="panel">
+            <div class="section-label"><span>Architecture Contract</span><span>What it owns</span></div>
+            <div id="contractGrid" class="triple-grid"></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-label"><span>Fundamentals By Layer</span><span>Logic, data, time, authority</span></div>
+            <div id="fundamentalGrid" class="card-grid"></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-label"><span>Implementation Flow</span><span>What happens step by step</span></div>
+            <div id="flowStack" class="flow-stack"></div>
+          </section>
+
+          <section class="panel code-panel">
+            <div class="code-toolbar">
+              <strong id="exampleLabel">Luau Example</strong>
+              <div class="copy-wrap">
+                <span id="copyState" class="copy-state"></span>
+                <button id="copyCode" class="copy-button" type="button">Copy</button>
+              </div>
+            </div>
+            <pre tabindex="0"><code id="exampleCode"></code></pre>
+          </section>
+
+          <section class="two-col use-avoid-row">
+            <article class="panel">
+              <h3>Use It When</h3>
+              <div id="useGrid" class="stack-list"></div>
+            </article>
+            <article class="panel">
+              <h3>Avoid Or Delay When</h3>
+              <div id="avoidGrid" class="stack-list"></div>
+            </article>
+          </section>
+
+          <section class="two-col">
+            <article class="panel danger">
+              <h3>Where Bugs Hide</h3>
+              <div id="pitfallGrid" class="stack-list"></div>
+            </article>
+            <article class="panel debug">
+              <h3>Debug Checklist</h3>
+              <div id="debugGrid" class="stack-list"></div>
+            </article>
+          </section>
+
+          <section class="panel">
+            <div class="section-label"><span>Roblox Notes</span><span>Engine reality check</span></div>
+            <div id="robloxGrid" class="card-grid"></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-label"><span>Connections</span><span>How this pattern combines with others</span></div>
+            <div id="relationGrid" class="card-grid"></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-label"><span>Quick Check</span><span>Test understanding</span></div>
+            <h3 id="quizQuestion"></h3>
+            <div id="quizOptions" class="quiz-options"></div>
+            <div id="quizFeedback" class="quiz-feedback" aria-live="polite"></div>
+          </section>
+        </section>
+
+        <aside class="right-rail">
+          <section class="rail-panel">
+            <h2>Architecture Map</h2>
+            <div id="systemMap" class="system-map"></div>
+          </section>
+
+          <section class="rail-panel">
+            <h2>Decision Ladder</h2>
+            <div class="matrix-row"><strong>One object</strong><span>OOP is usually the clearest first shape.</span></div>
+            <div class="matrix-row"><strong>Many things</strong><span>DOD or ECS helps when one loop touches lots of similar data.</span></div>
+            <div class="matrix-row"><strong>Modes</strong><span>FSM keeps behavior changes explicit and debuggable.</span></div>
+            <div class="matrix-row"><strong>Events</strong><span>Observer keeps UI, audio, and effects from tightly coupling to gameplay.</span></div>
+            <div class="matrix-row"><strong>Latency</strong><span>Prediction improves feel, but server authority still matters.</span></div>
+            <div class="matrix-row"><strong>Bandwidth</strong><span>Compression helps only after packet size or rate is a real problem.</span></div>
+          </section>
+
+          <section class="rail-panel">
+            <h2>Roblox Anchors</h2>
+            <div class="source-list">
+              <article class="source-card"><strong>Luau</strong><span><a href="https://create.roblox.com/docs/luau">Luau docs</a></span></article>
+              <article class="source-card"><strong>Parallel Luau</strong><span><a href="https://create.roblox.com/docs/scripting/multithreading">Multithreading docs</a></span></article>
+              <article class="source-card"><strong>Actor</strong><span><a href="https://create.roblox.com/docs/reference/engine/classes/Actor">Actor reference</a></span></article>
+              <article class="source-card"><strong>Remotes</strong><span><a href="https://create.roblox.com/docs/scripting/events/remote">Remote events docs</a></span></article>
+              <article class="source-card"><strong>buffer</strong><span><a href="https://create.roblox.com/docs/reference/engine/libraries/buffer">buffer library docs</a></span></article>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const topics = {
+      oop: {
+        title: "Object-Oriented Programming",
+        acronym: "OOP",
+        mode: "Structure",
+        focus: "OOP",
+        difficulty: "Beginner to Intermediate",
+        useCase: "Reusable objects",
+        mapLine: "Objects own data and methods.",
+        tagline: "OOP organizes code around objects: a weapon, enemy, inventory slot, pet, projectile, or ability can keep its own state and expose methods that change that state safely.",
+        beginner: "OOP is like making a blueprint. A Weapon blueprint says every weapon has Name, Damage, Cooldown, and methods like CanAttack or Attack. Each sword or blaster is one object made from that blueprint.",
+        pill: "Beginner anchor: blueprint plus object plus self.",
+        deep: "The real reason OOP exists is controlled identity. One object represents one thing, and its methods become the official way to change that thing. In Luau, this is usually built with tables, metatables, and colon methods. The instance table stores unique data, while the class table stores shared behavior.",
+        contract: [
+          ["Owns", "Per-object rules, object construction, and safe state changes for one kind of thing."],
+          ["Inputs", "Constructor values, method arguments, and current object state through self."],
+          ["Outputs", "Changed object state, return values, events, or commands to other systems."]
+        ],
+        fundamentals: [
+          ["Identity", "An object has identity. sword and axe can both be weapons, but they are different tables with different cooldowns."],
+          ["State", "State is the data the object remembers: Damage, Ammo, Owner, NextAttackTime, or Health."],
+          ["Behavior", "Behavior is what the object can do: Attack, Reload, Equip, Unequip, TakeDamage."],
+          ["Invariants", "An invariant is a rule that should always stay true, such as Ammo never below 0. Methods protect these rules."],
+          ["Method lookup", "Weapon.__index = Weapon lets an instance find methods stored on the Weapon table."],
+          ["Composition", "Instead of giant inheritance trees, a Weapon can contain smaller objects like Cooldown, AmmoStore, or Hitbox."]
+        ],
+        flow: [
+          ["Define class table", "Create local Weapon = {} to hold shared methods."],
+          ["Set lookup rule", "Weapon.__index = Weapon tells instances where to find missing methods."],
+          ["Build instance", "Weapon.new creates one table with personal data."],
+          ["Attach metatable", "setmetatable(self, Weapon) connects the object to shared methods."],
+          ["Use colon calls", "weapon:Attack(target) passes weapon as self."],
+          ["Protect rules", "Methods enforce cooldown, ammo, owner, or health rules in one place."]
+        ],
+        exampleLabel: "OOP Example: Weapon Object With Safe Cooldown",
+        code: `local Weapon = {}
+Weapon.__index = Weapon
+
+function Weapon.new(name, damage, cooldownSeconds)
+    local self = {
+        Name = name,
+        Damage = damage,
+        CooldownSeconds = cooldownSeconds,
+        NextAttackTime = 0
+    }
+
+    return setmetatable(self, Weapon)
+end
+
+function Weapon:CanAttack(now)
+    return now >= self.NextAttackTime
+end
+
+function Weapon:Attack(targetHumanoid, now)
+    if not self:CanAttack(now) then
+        return false
+    end
+
+    self.NextAttackTime = now + self.CooldownSeconds
+    targetHumanoid:TakeDamage(self.Damage)
+    return true
+end
+
+local sword = Weapon.new("Iron Sword", 25, 0.8)
+sword:Attack(enemyHumanoid, os.clock())`,
+        use: [
+          ["Reusable things", "Many similar objects need the same methods but different data."],
+          ["Clear ownership", "You want one module to own the rules for changing weapon, pet, or enemy state."],
+          ["Small API", "Other scripts should call methods instead of editing fields directly."]
+        ],
+        avoid: [
+          ["Pure data batches", "If you update thousands of simple values each frame, DOD or ECS may fit better."],
+          ["Fake inheritance", "Do not create deep class trees just to feel advanced."],
+          ["Global object webs", "If every object knows every other object, debugging becomes painful."]
+        ],
+        pitfalls: [
+          ["Missing __index", "Without Weapon.__index = Weapon, the instance may not find methods like Attack."],
+          ["Dot instead of colon", "sword.Attack(target) does not pass self. Use sword:Attack(target)."],
+          ["Shared mutable data", "Do not put per-object fields like Ammo on the class table unless every object should share it."],
+          ["Constructor overload", "If .new creates UI, remotes, physics, and state at once, split setup into smaller parts."]
+        ],
+        debug: [
+          ["Print self", "Inside a method, print(self.Name) to prove the method is using the right object."],
+          ["Check metatable", "While learning, print(getmetatable(sword) == Weapon)."],
+          ["Create two objects", "Many shared-state bugs appear only when sword and axe exist at the same time."],
+          ["Trace invariants", "Print values before and after methods that modify cooldown, ammo, or health."]
+        ],
+        roblox: [
+          ["ModuleScripts", "OOP modules usually return the class table. Other scripts require the module and call Class.new()."],
+          ["Instances vs tables", "A Roblox Instance is engine-owned. A Luau object is usually a table that can wrap an Instance."],
+          ["Server ownership", "Important gameplay objects should have server-owned truth even if clients display a local wrapper."]
+        ],
+        relations: [
+          ["With FSM", "An Enemy object can own an FSM for Idle, Chase, Attack, and Stunned."],
+          ["With Observer", "Objects can fire HealthChanged or AmmoChanged signals."],
+          ["Against ECS", "OOP bundles data and methods; ECS separates data components from system logic."]
+        ],
+        quiz: {
+          question: "What does weapon:Attack(target) do that weapon.Attack(target) does not?",
+          options: ["It automatically passes weapon as self.", "It compresses the attack into bits.", "It runs the method in a Parallel Luau Actor."],
+          answer: 0,
+          feedback: "Correct. The colon call passes the object as self."
+        }
+      },
+
+      dod: {
+        title: "Data-Oriented Design",
+        acronym: "DOD",
+        mode: "Performance",
+        focus: "DOD",
+        difficulty: "Intermediate",
+        useCase: "Many similar things",
+        mapLine: "Shape data for the work.",
+        tagline: "DOD designs the data layout around the operations the game performs most often, especially repeated loops over many similar objects.",
+        beginner: "Instead of thinking about one projectile object at a time, DOD says: I have 500 projectiles, so keep their positions together, their velocities together, and update them in one clear loop.",
+        pill: "Beginner anchor: organize the data for the loop.",
+        deep: "DOD is about access patterns. If a system repeatedly reads Position and Velocity, the data should be easy to scan without pulling in unrelated fields like DisplayName, SkinId, or Tooltip. This makes code more predictable, easier to profile, easier to batch, and easier to parallelize later.",
+        contract: [
+          ["Owns", "The shape, storage, and update path of frequently processed data."],
+          ["Inputs", "Arrays, component tables, ids, delta time, and simple numeric state."],
+          ["Outputs", "Updated data tables, snapshots, or compact results for visuals and networking."]
+        ],
+        fundamentals: [
+          ["Hot data", "Hot data is touched often, such as positions updated every frame."],
+          ["Cold data", "Cold data is rarely needed by the hot loop, such as item description text."],
+          ["Access pattern", "The main question is: what does this loop read and write?" ],
+          ["Batching", "One loop can process all projectiles instead of each projectile hiding its own update."],
+          ["Locality", "Keeping related values in predictable tables reduces mental and runtime jumping."],
+          ["Profiling", "DOD should be guided by real pressure. Do not make code harder without a reason."]
+        ],
+        flow: [
+          ["Find repeated work", "Example: move every projectile each frame."],
+          ["List needed fields", "The movement loop needs position, velocity, alive flag, and dt."],
+          ["Separate unrelated data", "Cosmetics, owner name, and UI data do not belong in the hot movement loop."],
+          ["Update in a batch", "Loop over ids and touch only the needed tables."],
+          ["Handle removal safely", "Use an Alive flag or a separate removal pass to avoid skipping entries."],
+          ["Measure result", "Profile before and after so the design proves its value."]
+        ],
+        exampleLabel: "DOD Example: Projectile Data Tables",
+        code: `local PositionX = {}
+local PositionZ = {}
+local VelocityX = {}
+local VelocityZ = {}
+local Alive = {}
+local count = 0
+
+local function spawnProjectile(x, z, vx, vz)
+    count += 1
+    PositionX[count] = x
+    PositionZ[count] = z
+    VelocityX[count] = vx
+    VelocityZ[count] = vz
+    Alive[count] = true
+    return count
+end
+
+local function updateProjectiles(dt)
+    for id = 1, count do
+        if Alive[id] then
+            PositionX[id] += VelocityX[id] * dt
+            PositionZ[id] += VelocityZ[id] * dt
+        end
+    end
+end
+
+spawnProjectile(0, 0, 40, 10)
+updateProjectiles(1 / 60)`,
+        use: [
+          ["Large batches", "Many entities do the same kind of work."],
+          ["Performance pressure", "Profiling shows object-heavy loops are hard to optimize."],
+          ["Network packing", "Numeric arrays are easier to compress than complex object graphs."]
+        ],
+        avoid: [
+          ["Tiny systems", "Five simple objects do not need a data-layout project."],
+          ["Unstable data shape", "If the design changes every hour, keep it readable first."],
+          ["Human readability loss", "If nobody understands the ids and tables, bugs will hide."]
+        ],
+        pitfalls: [
+          ["Length mismatch", "PositionX has 100 entries but VelocityX has 98."],
+          ["Bad deletion", "Removing entries while looping can skip the next item."],
+          ["Anonymous ids", "id 57 means nothing unless you keep debug names or ownership data."],
+          ["Mixed jobs", "Movement loops should not secretly award coins or play UI effects."]
+        ],
+        debug: [
+          ["Assert table shape", "Check that required tables contain values for the same id."],
+          ["Debug names", "Keep DebugName[id] while developing so printed ids are readable."],
+          ["Profile loops", "Measure updateProjectiles before changing the layout again."],
+          ["Test spawn and despawn", "Most DOD bugs happen when creating or removing rows."]
+        ],
+        roblox: [
+          ["Instances cost", "Moving many actual Parts can be expensive. Simulate data separately, then update visuals carefully."],
+          ["Luau tables", "Numeric loops over array-like tables are simple and predictable."],
+          ["Parallel path", "Clean data chunks are easier to send to Actors for parallel computation."]
+        ],
+        relations: [
+          ["With ECS", "ECS is often a structured way to apply DOD ideas."],
+          ["With Compression", "Clean numeric data is easier to quantize and pack."],
+          ["Against OOP", "OOP models things. DOD models the work done to many things."]
+        ],
+        quiz: {
+          question: "What question does DOD ask first?",
+          options: ["What data does this system read and write most often?", "How can every object inherit from one base class?", "Which UI button should be blue?"],
+          answer: 0,
+          feedback: "Correct. DOD starts from the data access pattern."
+        }
+      },
+
+      ecs: {
+        title: "Entity Component System",
+        acronym: "ECS",
+        mode: "Composition",
+        focus: "ECS",
+        difficulty: "Intermediate to Advanced",
+        useCase: "Flexible game objects",
+        mapLine: "Ids plus data plus systems.",
+        tagline: "ECS separates identity, data, and logic so game objects can be composed from components instead of forced into inheritance trees.",
+        beginner: "An entity is just an id. If that id has Position, it can be moved. If it has Health, it can be damaged. If it has AIState, the AI system can control it.",
+        pill: "Beginner anchor: entity id, component data, system logic.",
+        deep: "The heart of ECS is composition over inheritance. Components are plain data. Systems run logic over entities that have the required components. This makes behavior flexible: adding or removing a component changes which systems care about that entity.",
+        contract: [
+          ["Owns", "Entity identity, component storage, system queries, and cleanup rules."],
+          ["Inputs", "Entity ids, component tables, system order, dt, and world events."],
+          ["Outputs", "Updated component data, created or destroyed entities, and gameplay events."]
+        ],
+        fundamentals: [
+          ["Entity", "A stable id that means a thing exists. The id should not hide lots of behavior."],
+          ["Component", "Plain data such as Position, Velocity, Health, Team, Stunned, or Lifetime."],
+          ["System", "Logic that processes all entities with the required component set."],
+          ["Query", "A way to find entities with matching components."],
+          ["System order", "Movement before collision gives different results than collision before movement."],
+          ["Cleanup", "Destroying an entity must remove every component for that id."]
+        ],
+        flow: [
+          ["Create id", "World creates a new entity number."],
+          ["Add components", "Attach Position, Velocity, Health, or other data."],
+          ["Run systems", "MovementSystem updates entities with Position and Velocity."],
+          ["React to changes", "DamageSystem may reduce Health and emit events."],
+          ["Remove components", "Removing AIState can stop AI without destroying visual data."],
+          ["Destroy cleanly", "Remove every component owned by the entity."]
+        ],
+        exampleLabel: "ECS Example: Position + Velocity System",
+        code: `local World = {
+    NextEntity = 0,
+    Position = {},
+    Velocity = {},
+    Health = {}
+}
+
+local function createEntity()
+    World.NextEntity += 1
+    return World.NextEntity
+end
+
+local function spawnEnemy(x, z)
+    local entity = createEntity()
+    World.Position[entity] = { X = x, Z = z }
+    World.Velocity[entity] = { X = 0, Z = 0 }
+    World.Health[entity] = { Current = 100, Max = 100 }
+    return entity
+end
+
+local function MovementSystem(dt)
+    for entity, position in pairs(World.Position) do
+        local velocity = World.Velocity[entity]
+        if velocity then
+            position.X += velocity.X * dt
+            position.Z += velocity.Z * dt
+        end
+    end
+end
+
+local enemy = spawnEnemy(10, 25)
+World.Velocity[enemy].X = 8
+MovementSystem(1 / 60)`,
+        use: [
+          ["Flexible entities", "Many things share some behavior but not all behavior."],
+          ["Composable features", "You want Stunned, Burning, Shielded, or Flying to be attachable data."],
+          ["Many systems", "Movement, damage, status effects, and AI need clear ownership."]
+        ],
+        avoid: [
+          ["One-off object", "A single shop UI does not need ECS."],
+          ["No query discipline", "If every system scans everything randomly, the design loses clarity."],
+          ["No cleanup plan", "ECS without destroy rules leaks stale component data."]
+        ],
+        pitfalls: [
+          ["Hidden requirements", "MovementSystem secretly assumes Health exists."],
+          ["Component leaks", "Destroyed entities leave old Health or Position entries behind."],
+          ["Bad order", "Systems run in a confusing order and create one-frame bugs."],
+          ["Client authority", "Client-owned ECS damage or inventory is unsafe for serious multiplayer."]
+        ],
+        debug: [
+          ["Inspect one entity", "Print every component table that contains the entity id."],
+          ["Central destroy", "Use one destroyEntity function for cleanup."],
+          ["Record system order", "Keep a visible ordered list of systems."],
+          ["Validate queries", "Assert required components exist before processing an entity."]
+        ],
+        roblox: [
+          ["Server truth", "Important gameplay ECS state should usually live on the server."],
+          ["Instances as views", "A Model can be the visual view of an ECS entity, not the source of all truth."],
+          ["Tags bridge engine objects", "Collection tags can help connect Roblox Instances to entity ids when used carefully."]
+        ],
+        relations: [
+          ["With DOD", "Component tables naturally support data-oriented loops."],
+          ["With FSM", "AIState can be a component processed by an AISystem."],
+          ["With Observer", "Systems can fire HealthChanged or EntityDestroyed events."]
+        ],
+        quiz: {
+          question: "In ECS, where should the movement math usually live?",
+          options: ["In a MovementSystem.", "Inside the Position component.", "Inside a RemoteEvent."],
+          answer: 0,
+          feedback: "Correct. Components store data; systems run logic."
+        }
+      },
+
+      fsm: {
+        title: "Finite State Machines",
+        acronym: "FSM",
+        mode: "Behavior",
+        focus: "FSM",
+        difficulty: "Beginner to Intermediate",
+        useCase: "Clear modes",
+        mapLine: "One active state at a time.",
+        tagline: "FSMs organize behavior into named states with explicit rules for moving between them.",
+        beginner: "An enemy can be Idle, Chase, Attack, Stunned, or Dead. It should not be all of them at once. The FSM decides which mode is active and when it changes.",
+        pill: "Beginner anchor: current state plus transition rules.",
+        deep: "An FSM controls time-based behavior. A state has enter logic, update logic, optional exit logic, and transitions. A transition may have a guard condition so impossible state changes are blocked.",
+        contract: [
+          ["Owns", "Current mode, legal transitions, state enter/update/exit rules."],
+          ["Inputs", "Events, distances, cooldowns, health, target visibility, and dt."],
+          ["Outputs", "New current state, animation commands, action requests, and state change events."]
+        ],
+        fundamentals: [
+          ["State", "A named behavior mode such as Idle, Chase, Attack, Reloading, or Dead."],
+          ["Transition", "A rule that moves from one state to another."],
+          ["Guard", "A condition that must be true before a transition is allowed."],
+          ["Enter", "Runs once when the state starts."],
+          ["Update", "Runs while the state remains active."],
+          ["Exit", "Runs once when leaving, usually for cleanup."]
+        ],
+        flow: [
+          ["Start known", "Every machine needs an initial state."],
+          ["Run active update", "Only current state's update logic runs."],
+          ["Check transition", "The update returns a next state when conditions are met."],
+          ["Exit old state", "Stop old animation, sound, or timer if needed."],
+          ["Enter new state", "Start new animation or reset state-specific data."],
+          ["Log change", "State transitions should be easy to observe while debugging."]
+        ],
+        exampleLabel: "FSM Example: Enemy Idle, Chase, Attack",
+        code: `local States = {}
+
+States.Idle = {
+    Enter = function(enemy)
+        enemy.Speed = 0
+    end,
+
+    Update = function(enemy)
+        if enemy.Target then
+            return "Chase"
+        end
+    end
+}
+
+States.Chase = {
+    Enter = function(enemy)
+        enemy.Speed = 12
+    end,
+
+    Update = function(enemy)
+        if not enemy.Target then
+            return "Idle"
+        end
+
+        if enemy.DistanceToTarget <= 6 then
+            return "Attack"
+        end
+    end
+}
+
+States.Attack = {
+    Enter = function(enemy)
+        enemy.AttackTimer = 0.8
+    end,
+
+    Update = function(enemy, dt)
+        enemy.AttackTimer -= dt
+        if enemy.AttackTimer <= 0 then
+            return "Chase"
+        end
+    end
+}
+
+local function changeState(enemy, nextState)
+    if enemy.State == nextState then
+        return
+    end
+
+    local oldState = States[enemy.State]
+    if oldState and oldState.Exit then
+        oldState.Exit(enemy)
+    end
+
+    enemy.State = nextState
+
+    local newState = States[nextState]
+    if newState and newState.Enter then
+        newState.Enter(enemy)
+    end
+end`,
+        use: [
+          ["Named modes", "AI, tools, UI screens, and match phases have clear modes."],
+          ["Debuggability", "You want to print exactly why behavior changed."],
+          ["Animation control", "Enter and Exit are natural animation start and stop points."]
+        ],
+        avoid: [
+          ["Too many combinations", "If states explode into tiny variants, consider hierarchical states or components."],
+          ["Continuous numeric control", "Physics-like behavior may not fit clean discrete states."],
+          ["Random external changes", "If any script can set State directly, the FSM loses value."]
+        ],
+        pitfalls: [
+          ["No initial state", "nil state causes confusing update errors."],
+          ["Transitions everywhere", "Random scripts changing state create impossible behavior."],
+          ["Forgotten cleanup", "Old animations, sounds, or connections continue after leaving a state."],
+          ["State explosion", "Too many ultra-specific states become harder than normal code."]
+        ],
+        debug: [
+          ["Print transitions", "Log Idle -> Chase with the reason."],
+          ["Show state in world", "Use debug labels above NPCs while testing."],
+          ["Test denied transitions", "Confirm Attack cannot start without a target."],
+          ["Record timers", "Print cooldowns and state timers near transition bugs."]
+        ],
+        roblox: [
+          ["Humanoid states", "Roblox Humanoids have engine states. Your FSM can sit above them for gameplay decisions."],
+          ["Animations", "Enter and Exit actions fit animation track playback and stopping."],
+          ["Server AI", "Important AI decisions should generally be server-owned."]
+        ],
+        relations: [
+          ["With OOP", "An Enemy object can own its own FSM."],
+          ["With ECS", "AIState can be a component."],
+          ["With Observer", "Fire StateChanged when the current state changes."]
+        ],
+        quiz: {
+          question: "What is a guard in an FSM?",
+          options: ["A condition that must be true before a transition happens.", "A byte offset in a buffer.", "A table that stores every component."],
+          answer: 0,
+          feedback: "Correct. Guards block invalid state changes."
+        }
+      },
+
+      actor: {
+        title: "Actor Model and Parallel Luau",
+        acronym: "ACT",
+        mode: "Parallel",
+        focus: "Actors",
+        difficulty: "Advanced",
+        useCase: "Heavy independent work",
+        mapLine: "Isolated workers send messages.",
+        tagline: "The Actor Model splits work into isolated units that communicate with messages. In Roblox, Actors can run safe work in parallel when the task is independent enough.",
+        beginner: "Imagine giving separate workers separate boxes of data. Each worker solves its own box and sends the result back. The workers should not all edit the same thing at the same time.",
+        pill: "Beginner anchor: separate worker, message in, result out.",
+        deep: "Parallel code is not just faster code. It is a different safety model. Shared mutation becomes dangerous, so Actors encourage message passing and isolated computation. Good parallel tasks have small inputs, heavy independent work, and compact outputs.",
+        contract: [
+          ["Owns", "Independent job execution, message boundaries, and safe handoff between parallel and serial work."],
+          ["Inputs", "Message topic, chunk id, seed, simple arrays, bounds, or work request data."],
+          ["Outputs", "Computed result data, completion messages, or serial commands to apply results."]
+        ],
+        fundamentals: [
+          ["Isolation", "Actors help separate code into independent execution contexts."],
+          ["Message passing", "Work is requested through messages instead of shared direct edits."],
+          ["Parallel phase", "BindToMessageParallel can run work in parallel context."],
+          ["Synchronization", "Some operations must return to serial context before touching unsafe engine state."],
+          ["Copy cost", "Large tables sent through messages can cost enough to remove the benefit."],
+          ["Task shape", "Parallelism works best when chunks do not depend on each other."]
+        ],
+        flow: [
+          ["Split work", "Divide a large problem into terrain chunks, NPC batches, or raycast jobs."],
+          ["Send request", "Send a topic and compact input data to an Actor."],
+          ["Compute safely", "Do math or pure data processing without unsafe shared mutation."],
+          ["Synchronize if needed", "Switch back before restricted Instance edits."],
+          ["Return result", "Send compact results back to the coordinator."],
+          ["Merge in order", "The main system applies results in a controlled way."]
+        ],
+        exampleLabel: "Parallel Luau Example: Actor Chunk Job",
+        code: `-- Script under an Actor instance
+local actor = script:GetActor()
+
+local function buildHeightSamples(chunkId, seed)
+    local samples = {}
+
+    for i = 1, 64 do
+        samples[i] = math.noise(seed, chunkId, i) * 40
+    end
+
+    return samples
+end
+
+actor:BindToMessageParallel("BuildChunk", function(chunkId, seed)
+    local samples = buildHeightSamples(chunkId, seed)
+
+    -- Return to serial context before unsafe Instance edits.
+    task.synchronize()
+
+    actor:SendMessage("ChunkFinished", chunkId, samples)
+end)
+
+-- A coordinator can send:
+-- terrainActor:SendMessage("BuildChunk", 12, 9001)`,
+        use: [
+          ["Heavy independent work", "Procedural generation, spatial queries, path batches, or math-heavy jobs."],
+          ["Clear boundaries", "Inputs and outputs can be small and explicit."],
+          ["DOD-friendly chunks", "Data is already grouped into independent blocks."]
+        ],
+        avoid: [
+          ["Tiny jobs", "Parallel overhead can be larger than the work."],
+          ["Shared mutable state", "If every job needs to edit the same table or Instance, stop and redesign."],
+          ["Huge messages", "Copying giant tables between Actor contexts can become the bottleneck."]
+        ],
+        pitfalls: [
+          ["Unsafe API use", "Not every Roblox API is safe in parallel context."],
+          ["Wrong hierarchy", "Scripts must be under the Actor they use."],
+          ["Hidden shared state", "Module state may not behave like one shared global across Actor contexts."],
+          ["No fallback", "If one job fails or arrives late, the coordinator should stay stable."]
+        ],
+        debug: [
+          ["Build serial first", "Make the algorithm correct before parallelizing."],
+          ["Time each chunk", "Log chunk duration so one Actor does not do all work."],
+          ["Shrink messages", "Send numbers, ids, and compact arrays when possible."],
+          ["Mark boundaries", "Comment parallel and synchronized sections clearly."]
+        ],
+        roblox: [
+          ["Actor messages", "Actors support topic-based message binding and sending."],
+          ["Parallel callbacks", "BindToMessageParallel is for work that can run in parallel context."],
+          ["Engine restrictions", "Roblox documents thread safety for APIs. Respect unsafe operations."]
+        ],
+        relations: [
+          ["With DOD", "DOD chunks are easier to parallelize."],
+          ["With ECS", "Some ECS systems can process independent partitions."],
+          ["With Compression", "Small messages reduce copy and network costs."]
+        ],
+        quiz: {
+          question: "What work is a good first fit for Parallel Luau Actors?",
+          options: ["Independent heavy computation with compact inputs and outputs.", "Every UI color change.", "Every print statement."],
+          answer: 0,
+          feedback: "Correct. Parallelism helps when work is heavy, independent, and safe to split."
+        }
+      },
+
+      observer: {
+        title: "Observer Pattern",
+        acronym: "OBS",
+        mode: "Events",
+        focus: "Observer",
+        difficulty: "Beginner to Intermediate",
+        useCase: "Decoupled reactions",
+        mapLine: "One subject announces; listeners react.",
+        tagline: "The Observer Pattern lets one system announce that something happened without directly knowing every system that cares.",
+        beginner: "If health changes, the health code should not manually update UI, play a sound, spawn particles, and send analytics. It can fire HealthChanged, then listeners react.",
+        pill: "Beginner anchor: announce once, many listeners react.",
+        deep: "Observer reduces coupling. The subject owns the event and fires meaningful payloads. Observers connect callbacks and disconnect when they no longer care. The subject does not need direct references to UI, sound, effects, or analytics modules.",
+        contract: [
+          ["Owns", "Event registration, event firing, listener cleanup, and payload shape."],
+          ["Inputs", "State changes or gameplay events that need to be announced."],
+          ["Outputs", "Callbacks fired for listeners with stable event data."]
+        ],
+        fundamentals: [
+          ["Subject", "The system or object that owns the event."],
+          ["Observer", "A listener that reacts to the event."],
+          ["Signal", "The event mechanism that stores callbacks."],
+          ["Payload", "The data passed to listeners, such as oldHealth and newHealth."],
+          ["Connection", "A handle used to disconnect later."],
+          ["Coupling", "Observer keeps systems from needing direct references to every listener."]
+        ],
+        flow: [
+          ["Create signal", "The subject creates HealthChanged."],
+          ["Connect listeners", "UI, audio, and effects connect callbacks."],
+          ["Change state", "Health changes in the owning system."],
+          ["Fire payload", "The subject sends old and new values."],
+          ["React", "Listeners update independently."],
+          ["Disconnect", "Destroyed UI or objects remove their listeners."]
+        ],
+        exampleLabel: "Observer Example: Tiny Signal",
+        code: `local Signal = {}
+Signal.__index = Signal
+
+function Signal.new()
+    return setmetatable({
+        Listeners = {}
+    }, Signal)
+end
+
+function Signal:Connect(callback)
+    table.insert(self.Listeners, callback)
+    local index = #self.Listeners
+
+    return function()
+        self.Listeners[index] = false
+    end
+end
+
+function Signal:Fire(...)
+    for _, callback in ipairs(self.Listeners) do
+        if callback then
+            callback(...)
+        end
+    end
+end
+
+local HealthChanged = Signal.new()
+
+local disconnect = HealthChanged:Connect(function(oldHealth, newHealth)
+    print("Health changed from", oldHealth, "to", newHealth)
+end)
+
+HealthChanged:Fire(100, 75)
+disconnect()`,
+        use: [
+          ["Many reactions", "UI, sound, effects, and logging all care about one event."],
+          ["Stable payloads", "You can define clear event data."],
+          ["Loose coupling", "The subject should not need to require every listener module."]
+        ],
+        avoid: [
+          ["Every-frame spam", "Events fired hundreds of times per frame can become noise."],
+          ["Required order", "If listeners must run in exact order, a direct pipeline may be clearer."],
+          ["No cleanup", "If you cannot disconnect, you risk memory leaks."]
+        ],
+        pitfalls: [
+          ["Memory leaks", "Old listeners stay connected after UI closes or objects despawn."],
+          ["Event storms", "Too many events make debugging harder."],
+          ["Weak payloads", "Listeners ask other systems for missing information."],
+          ["Circular events", "Event A fires Event B, which fires Event A forever."]
+        ],
+        debug: [
+          ["Count listeners", "Print listener count while opening and closing UI."],
+          ["Log payloads", "Print event name and payload shape, not every tiny detail."],
+          ["Disconnect on destroy", "Tie cleanup to object or UI lifetime."],
+          ["Throttle noisy events", "Batch frequent changes when needed."]
+        ],
+        roblox: [
+          ["RBXScriptSignal", "Roblox events like Touched and Changed follow observer-style behavior."],
+          ["BindableEvent", "BindableEvents can connect scripts on the same side of the network boundary."],
+          ["RemoteEvent", "RemoteEvents cross client-server boundary, so they need trust and validation rules."]
+        ],
+        relations: [
+          ["With FSM", "Fire StateChanged when an FSM transitions."],
+          ["With ECS", "Systems can fire events when components change."],
+          ["With Prediction", "Clients can observe reconciliation events for visual smoothing."]
+        ],
+        quiz: {
+          question: "Why use the Observer Pattern?",
+          options: ["To let listeners react without tightly coupling every system.", "To pack booleans into bits.", "To create a parallel Actor."],
+          answer: 0,
+          feedback: "Correct. Observer keeps announcers and listeners loosely connected."
+        }
+      },
+
+      prediction: {
+        title: "Client-Side Prediction",
+        acronym: "CSP",
+        mode: "Networking",
+        focus: "Prediction",
+        difficulty: "Advanced",
+        useCase: "Responsive controls",
+        mapLine: "Client predicts; server corrects.",
+        tagline: "Client-side prediction makes controls feel immediate while the server remains authoritative over important gameplay truth.",
+        beginner: "If every movement waited for the server, controls could feel delayed. Prediction lets the client show movement instantly, then corrects it if the server disagrees.",
+        pill: "Beginner anchor: feel instant, verify on server.",
+        deep: "Prediction separates responsiveness from authority. The client sends numbered inputs, simulates them immediately, stores unconfirmed inputs, receives authoritative server state, discards confirmed inputs, and replays unconfirmed inputs from the corrected state.",
+        contract: [
+          ["Owns", "Local input history, predicted state, reconciliation, and visual smoothing."],
+          ["Inputs", "Player controls, dt, sequence numbers, server snapshots, and validation results."],
+          ["Outputs", "Predicted visuals, input packets, corrected state, and replayed unconfirmed inputs."]
+        ],
+        fundamentals: [
+          ["Sequence number", "Every input gets a number so client and server agree on progress."],
+          ["Prediction", "Client applies its own input immediately."],
+          ["Authority", "Server validates and owns real gameplay results."],
+          ["Acknowledgement", "Server says which input sequence was processed."],
+          ["Reconciliation", "Client accepts server truth and replays remaining local inputs."],
+          ["Smoothing", "Small visual corrections can be blended instead of snapped."]
+        ],
+        flow: [
+          ["Sample input", "Client reads movement, jump, dash, or action controls."],
+          ["Assign sequence", "Input 104 is stored and sent to the server."],
+          ["Predict locally", "Client simulates input 104 immediately."],
+          ["Validate server-side", "Server checks speed, cooldown, permissions, and world rules."],
+          ["Send authoritative state", "Server includes LastProcessedSequence."],
+          ["Reconcile", "Client resets to server state and replays unconfirmed inputs."]
+        ],
+        exampleLabel: "Prediction Example: Input Replay Skeleton",
+        code: `local Remote = game.ReplicatedStorage.MoveInput
+
+local sequence = 0
+local pendingInputs = {}
+local predictedState = {
+    X = 0,
+    Z = 0,
+    Speed = 18
+}
+
+local function simulate(state, input)
+    state.X += input.MoveX * state.Speed * input.Dt
+    state.Z += input.MoveZ * state.Speed * input.Dt
+end
+
+local function sendMoveInput(moveX, moveZ, dt)
+    sequence += 1
+
+    local input = {
+        Sequence = sequence,
+        MoveX = moveX,
+        MoveZ = moveZ,
+        Dt = dt
+    }
+
+    pendingInputs[sequence] = input
+    simulate(predictedState, input)
+    Remote:FireServer(input)
+end
+
+Remote.OnClientEvent:Connect(function(serverState)
+    predictedState.X = serverState.X
+    predictedState.Z = serverState.Z
+
+    for inputSequence in pairs(pendingInputs) do
+        if inputSequence <= serverState.LastProcessedSequence then
+            pendingInputs[inputSequence] = nil
+        end
+    end
+
+    for inputSequence = serverState.LastProcessedSequence + 1, sequence do
+        local input = pendingInputs[inputSequence]
+        if input then
+            simulate(predictedState, input)
+        end
+    end
+end)`,
+        use: [
+          ["Responsive feel", "Movement, dash, and aiming need instant feedback."],
+          ["Server validation", "The server can verify the action after the client predicts it."],
+          ["High frequency input", "Repeated small commands benefit from prediction and replay."]
+        ],
+        avoid: [
+          ["Trusted rewards", "Never let client prediction grant coins, purchases, or inventory truth."],
+          ["Different simulations", "If client and server math differ, corrections will never stop."],
+          ["No sequence ids", "Without ids, reconciliation cannot know what was confirmed."]
+        ],
+        pitfalls: [
+          ["Trusting the client", "Prediction is not authority."],
+          ["Missing replay", "The client accepts server state but forgets to reapply unconfirmed inputs."],
+          ["Jarring snaps", "Corrections look bad if visuals jump constantly."],
+          ["Predicting too much", "Damage and rewards often need stricter server control."]
+        ],
+        debug: [
+          ["Show sequence data", "Display current sequence, last acknowledged sequence, and pending count."],
+          ["Compare states", "Log client predicted position versus server position."],
+          ["Simulate latency", "Test under delay so replay bugs appear early."],
+          ["Separate visual state", "Smooth visual correction while keeping gameplay truth strict."]
+        ],
+        roblox: [
+          ["RemoteEvents", "Clients can send input commands to the server through RemoteEvents."],
+          ["Validation", "Server scripts should verify client requests because clients are untrusted."],
+          ["Unreliable updates", "For continuous non-critical state, unreliable remotes may be useful when appropriate."]
+        ],
+        relations: [
+          ["With Compression", "Frequent input packets often benefit from small packed payloads."],
+          ["With FSM", "Predicted dash or attack windup can have local states."],
+          ["With Observer", "Correction events can notify UI or debug overlays."]
+        ],
+        quiz: {
+          question: "What should own important multiplayer truth?",
+          options: ["The server's validated state.", "The client's predicted state.", "The first packet that arrives."],
+          answer: 0,
+          feedback: "Correct. Prediction improves feel, but server truth wins."
+        }
+      },
+
+      compression: {
+        title: "Bitwise Network Compression",
+        acronym: "BIT",
+        mode: "Networking",
+        focus: "Compression",
+        difficulty: "Advanced",
+        useCase: "Smaller packets",
+        mapLine: "Pack state into fewer bytes.",
+        tagline: "Bitwise compression stores small values in compact numeric layouts so frequent network messages use fewer bytes.",
+        beginner: "Instead of sending Jump = true, Sprint = false, and Crouch = true as a big table, you can store those yes-or-no values inside bits of one number.",
+        pill: "Beginner anchor: many tiny values inside one packet.",
+        deep: "Compression is representation design. You choose ranges and precision, convert values into integers, pack them into bytes or bit fields, send them, and unpack them with the exact same layout. It is powerful, but it makes code harder, so use it when packet size or frequency matters.",
+        contract: [
+          ["Owns", "Packet layout, bit offsets, numeric ranges, precision, and version rules."],
+          ["Inputs", "Booleans, enums, quantized numbers, sequence ids, and packet version."],
+          ["Outputs", "Buffers or compact numbers that decode back into gameplay input or state."]
+        ],
+        fundamentals: [
+          ["Bit", "A bit stores 0 or 1. A boolean can fit in one bit."],
+          ["Mask", "A number used to test, set, or clear a specific bit."],
+          ["Shift", "Moving bits left or right to place values in a packed number."],
+          ["Quantization", "Turning a precise value into a smaller integer range."],
+          ["Layout", "The byte and bit positions agreed on by sender and receiver."],
+          ["Versioning", "A packet version helps when layouts change later."]
+        ],
+        flow: [
+          ["Choose fields", "Pick exactly what the packet must contain."],
+          ["Choose ranges", "Decide max value and precision for each field."],
+          ["Pack flags", "Combine booleans using bit32 operations."],
+          ["Write bytes", "Use buffer writes at documented offsets."],
+          ["Send packet", "Use compact data only where it is worth the complexity."],
+          ["Round-trip test", "Pack, unpack, and compare the decoded result."]
+        ],
+        exampleLabel: "Compression Example: Input Flags in a Buffer",
+        code: `local function setFlag(flags, mask, enabled)
+    if enabled then
+        return bit32.bor(flags, mask)
+    end
+
+    return bit32.band(flags, bit32.bnot(mask))
+end
+
+local FLAG_JUMP = 1
+local FLAG_SPRINT = 2
+local FLAG_CROUCH = 4
+
+local function packInput(input)
+    local flags = 0
+    flags = setFlag(flags, FLAG_JUMP, input.Jump)
+    flags = setFlag(flags, FLAG_SPRINT, input.Sprint)
+    flags = setFlag(flags, FLAG_CROUCH, input.Crouch)
+
+    local moveX = math.floor(input.MoveX * 100)
+    local moveZ = math.floor(input.MoveZ * 100)
+
+    local packet = buffer.create(7)
+    buffer.writeu16(packet, 0, input.Sequence)
+    buffer.writeu8(packet, 2, flags)
+    buffer.writei16(packet, 3, moveX)
+    buffer.writei16(packet, 5, moveZ)
+
+    return packet
+end
+
+local function unpackInput(packet)
+    local sequence = buffer.readu16(packet, 0)
+    local flags = buffer.readu8(packet, 2)
+
+    return {
+        Sequence = sequence,
+        Jump = bit32.band(flags, FLAG_JUMP) ~= 0,
+        Sprint = bit32.band(flags, FLAG_SPRINT) ~= 0,
+        Crouch = bit32.band(flags, FLAG_CROUCH) ~= 0,
+        MoveX = buffer.readi16(packet, 3) / 100,
+        MoveZ = buffer.readi16(packet, 5) / 100
+    }
+end`,
+        use: [
+          ["Frequent packets", "Movement input or repeated snapshots are sent often."],
+          ["Small ranges", "Values fit into known small ranges or booleans."],
+          ["Measured need", "You have proof that packet size or rate matters."]
+        ],
+        avoid: [
+          ["Early learning code", "Plain tables are easier until you understand the data."],
+          ["Unstable layouts", "If fields keep changing, compression becomes fragile."],
+          ["High precision needs", "If tiny differences matter, quantization may hurt gameplay."]
+        ],
+        pitfalls: [
+          ["Layout mismatch", "Sender writes at byte 3 while receiver reads byte 4."],
+          ["Overflow", "A value does not fit the chosen integer size."],
+          ["Precision loss", "Quantization makes aiming or movement feel wrong."],
+          ["No tests", "Bit packing needs round-trip tests or bugs hide silently."]
+        ],
+        debug: [
+          ["Round-trip test", "Pack input, unpack it, and compare expected fields."],
+          ["Print flags", "Show the flags number and decoded booleans."],
+          ["Validate ranges", "Assert values fit before writing to a buffer."],
+          ["Document offsets", "Write the byte layout beside the code."]
+        ],
+        roblox: [
+          ["buffer library", "Roblox provides buffers for fixed-size binary data."],
+          ["bit32", "Luau supports bit32 operations for flags and masks."],
+          ["Network caution", "Compression helps bandwidth, not trust. The server still validates decoded data."]
+        ],
+        relations: [
+          ["With Prediction", "Prediction sends frequent inputs, so compact input packets can matter."],
+          ["With DOD", "Numeric DOD data is easier to quantize and pack."],
+          ["With Actors", "Compact messages reduce copy cost across message boundaries."]
+        ],
+        quiz: {
+          question: "What is quantization?",
+          options: ["Converting a value into a smaller integer range with chosen precision.", "Creating a new Actor.", "Making a UI signal."],
+          answer: 0,
+          feedback: "Correct. Quantization trades precision for smaller representation."
+        }
+      }
+    };
+
+    const topicOrder = ["oop", "dod", "ecs", "fsm", "actor", "observer", "prediction", "compression"];
+    let activeKey = "oop";
+
+    const refs = {
+      topicNav: document.getElementById("topicNav"),
+      systemMap: document.getElementById("systemMap"),
+      metricMode: document.getElementById("metricMode"),
+      metricFocus: document.getElementById("metricFocus"),
+      activeBadge: document.getElementById("activeBadge"),
+      difficultyBadge: document.getElementById("difficultyBadge"),
+      useCaseBadge: document.getElementById("useCaseBadge"),
+      activeTitle: document.getElementById("activeTitle"),
+      activeTagline: document.getElementById("activeTagline"),
+      activeAcronym: document.getElementById("activeAcronym"),
+      beginnerText: document.getElementById("beginnerText"),
+      beginnerPill: document.getElementById("beginnerPill"),
+      deepText: document.getElementById("deepText"),
+      contractGrid: document.getElementById("contractGrid"),
+      fundamentalGrid: document.getElementById("fundamentalGrid"),
+      flowStack: document.getElementById("flowStack"),
+      exampleLabel: document.getElementById("exampleLabel"),
+      exampleCode: document.getElementById("exampleCode"),
+      copyCode: document.getElementById("copyCode"),
+      copyState: document.getElementById("copyState"),
+      useGrid: document.getElementById("useGrid"),
+      avoidGrid: document.getElementById("avoidGrid"),
+      pitfallGrid: document.getElementById("pitfallGrid"),
+      debugGrid: document.getElementById("debugGrid"),
+      robloxGrid: document.getElementById("robloxGrid"),
+      relationGrid: document.getElementById("relationGrid"),
+      quizQuestion: document.getElementById("quizQuestion"),
+      quizOptions: document.getElementById("quizOptions"),
+      quizFeedback: document.getElementById("quizFeedback")
+    };
+
+    function element(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) {
+        node.className = className;
+      }
+      if (text !== undefined) {
+        node.textContent = text;
+      }
+      return node;
+    }
+
+    function makeTopicButton(key) {
+      const topic = topics[key];
+      const button = element("button", "topic-button");
+      button.type = "button";
+      button.dataset.topic = key;
+      button.setAttribute("aria-pressed", "false");
+
+      button.append(element("span", "glyph", topic.acronym));
+
+      const copy = element("span", "topic-copy");
+      copy.append(element("strong", "", topic.title));
+      copy.append(element("span", "", topic.mapLine));
+      button.append(copy);
+
+      button.addEventListener("click", () => selectTopic(key));
+      return button;
+    }
+
+    function makeMapNode(key) {
+      const topic = topics[key];
+      const button = element("button", "map-node");
+      button.type = "button";
+      button.dataset.topic = key;
+      button.setAttribute("aria-pressed", "false");
+
+      button.append(element("code", "", topic.acronym));
+
+      const copy = element("span");
+      copy.append(element("strong", "", topic.focus));
+      copy.append(element("span", "", topic.mapLine));
+      button.append(copy);
+
+      button.addEventListener("click", () => selectTopic(key));
+      return button;
+    }
+
+    function renderCards(container, items, className) {
+      const cards = items.map(([title, text]) => {
+        const card = element("article", className);
+        card.append(element("strong", "", title));
+        card.append(element("span", "", text));
+        return card;
+      });
+      container.replaceChildren(...cards);
+    }
+
+    function renderFlow(topic) {
+      const steps = topic.flow.map(([title, text]) => {
+        const row = element("article", "flow-step");
+        const copy = element("span");
+        copy.append(element("strong", "", title));
+        copy.append(element("span", "", text));
+        row.append(copy);
+        return row;
+      });
+      refs.flowStack.replaceChildren(...steps);
+    }
+
+    function renderQuiz(topic) {
+      refs.quizQuestion.textContent = topic.quiz.question;
+      refs.quizFeedback.textContent = "";
+
+      const options = topic.quiz.options.map((option, index) => {
+        const button = element("button", "quiz-option", option);
+        button.type = "button";
+        button.addEventListener("click", () => {
+          refs.quizOptions.querySelectorAll(".quiz-option").forEach((node, optionIndex) => {
+            node.classList.toggle("correct", optionIndex === topic.quiz.answer);
+            node.classList.toggle("wrong", optionIndex === index && index !== topic.quiz.answer);
+          });
+
+          refs.quizFeedback.textContent = index === topic.quiz.answer
+            ? topic.quiz.feedback
+            : "Close. Re-read the beginner translation and the contract, then try again.";
+        });
+        return button;
+      });
+
+      refs.quizOptions.replaceChildren(...options);
+    }
+
+    function updateActiveButtons(key) {
+      document.querySelectorAll("[data-topic]").forEach((node) => {
+        const active = node.dataset.topic === key;
+        node.classList.toggle("active", active);
+        node.setAttribute("aria-pressed", String(active));
+      });
+    }
+
+    function selectTopic(key) {
+      activeKey = key;
+      const topic = topics[key];
+
+      refs.metricMode.textContent = topic.mode;
+      refs.metricFocus.textContent = topic.focus;
+      refs.activeBadge.textContent = topic.mode;
+      refs.difficultyBadge.textContent = topic.difficulty;
+      refs.useCaseBadge.textContent = topic.useCase;
+      refs.activeTitle.textContent = topic.title;
+      refs.activeTagline.textContent = topic.tagline;
+      refs.activeAcronym.textContent = topic.acronym;
+      refs.beginnerText.textContent = topic.beginner;
+      refs.beginnerPill.textContent = topic.pill;
+      refs.deepText.textContent = topic.deep;
+      refs.exampleLabel.textContent = topic.exampleLabel;
+      refs.exampleCode.textContent = topic.code;
+      refs.copyState.textContent = "";
+
+      renderCards(refs.contractGrid, topic.contract, "contract-card");
+      renderCards(refs.fundamentalGrid, topic.fundamentals, "info-card");
+      renderFlow(topic);
+      renderCards(refs.useGrid, topic.use, "info-card");
+      renderCards(refs.avoidGrid, topic.avoid, "info-card");
+      renderCards(refs.pitfallGrid, topic.pitfalls, "bug-card");
+      renderCards(refs.debugGrid, topic.debug, "debug-card");
+      renderCards(refs.robloxGrid, topic.roblox, "info-card");
+      renderCards(refs.relationGrid, topic.relations, "relation-card");
+      renderQuiz(topic);
+      updateActiveButtons(key);
+    }
+
+    function fallbackCopy(text) {
+      const textArea = element("textarea");
+      textArea.value = text;
+      textArea.setAttribute("readonly", "");
+      textArea.style.position = "fixed";
+      textArea.style.opacity = "0";
+      document.body.append(textArea);
+      textArea.select();
+
+      let copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } finally {
+        textArea.remove();
+      }
+      return copied;
+    }
+
+    refs.copyCode.addEventListener("click", async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(refs.exampleCode.textContent);
+        } else if (!fallbackCopy(refs.exampleCode.textContent)) {
+          throw new Error("Clipboard unavailable");
+        }
+        refs.copyState.textContent = "Copied.";
+      } catch (error) {
+        refs.copyState.textContent = "Copy failed.";
+      }
+    });
+
+    refs.topicNav.replaceChildren(...topicOrder.map(makeTopicButton));
+    refs.systemMap.replaceChildren(...topicOrder.map(makeMapNode));
+    selectTopic(activeKey);
+  </script>
+</body>
+</html>
